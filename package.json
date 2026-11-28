@@ -1,0 +1,21 @@
+{
+  "name": "numnova-secure",
+  "version": "1.0.0",
+  "description": "NumNova All-in-One Generator with Super Admin and User Management (Node + Neon PostgreSQL)",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/server.js",
+    "migrate": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/migrate.js",
+    "import-sqlite": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-sqlite scripts/migrate-sqlite-to-postgres.js",
+    "create-admin": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/create-superadmin.js",
+    "reset-admin-password": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/reset-superadmin-password.js",
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}

@@ -1,0 +1,22 @@
+# Render Blueprint for the Free plan. DATABASE_URL is NOT stored here: paste it in the dashboard.
+services:
+  - type: web
+    name: numnova-secure
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        sync: false            # secret: enter your Neon connection string in the Render dashboard
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"          # Render terminates TLS in front of the app
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: AUTO_MIGRATE
+        value: "true"
