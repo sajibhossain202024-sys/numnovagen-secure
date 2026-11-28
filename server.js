@@ -7,8 +7,10 @@ const { openDb, MAX_USERS } = require('./db');
 const { migrate } = require('../scripts/migrate');
 const sec = require('./security');
 const { audit } = require('./users');
+const { DbFailureLimiter } = require('./ratelimit');
 
-const ROOT = path.join(__dirname, '..');
+const { findRoot } = require('./paths');
+const ROOT = findRoot();
 const readFile = (f) => fs.readFileSync(path.join(ROOT, f));
 
 const CSP_STRICT = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
@@ -59,11 +61,22 @@ function createApp({ db, cfg = baseConfig } = {}) {
   const all = async (sql, params) => (await db.query(sql, params)).rows;
   const run = (sql, params) => db.query(sql, params);
 
-  const loginFailures = new (sec.FailureLimiter)(5, 15 * 60 * 1000);   // per IP + username
-  const ipFailures = new (sec.FailureLimiter)(30, 15 * 60 * 1000);     // per IP
-  const sweepSessions = () => run(Q.sessionsExpired, [Date.now()]).catch((e) => console.error('[db] session sweep failed:', e.code || e.message));
-  const sweeper = setInterval(() => { loginFailures.sweep(); ipFailures.sweep(); sweepSessions(); }, 10 * 60 * 1000);
-  sweeper.unref();
+  // Brute-force counters are stored in PostgreSQL so they are shared by every serverless instance.
+  const loginFailures = new DbFailureLimiter(db, 'user', 5, 15 * 60 * 1000);   // per IP + username
+  const ipFailures = new DbFailureLimiter(db, 'ip', 30, 15 * 60 * 1000);       // per IP
+
+  // Housekeeping runs opportunistically (at most once a minute per instance) instead of on a timer,
+  // because a serverless instance is frozen between requests and timers cannot be relied upon.
+  let lastSweep = 0;
+  async function maintenance() {
+    const now = Date.now();
+    if (now - lastSweep < 60_000) return;
+    lastSweep = now;
+    try {
+      await run(Q.sessionsExpired, [now]);
+      await run('DELETE FROM login_failures WHERE reset_at <= $1', [now]);
+    } catch (e) { console.error('[db] housekeeping failed:', e.code || e.message); }
+  }
 
   /* ---------- helpers ---------- */
   const baseHeaders = (extra = {}) => ({
@@ -89,6 +102,9 @@ function createApp({ db, cfg = baseConfig } = {}) {
 
   function clientIp(req) {
     if (cfg.trustProxy) {
+      // Netlify sets this header itself and overwrites any client-supplied value.
+      const nf = String(req.headers['x-nf-client-connection-ip'] || '').trim();
+      if (nf) return nf.slice(0, 64);
       const xf = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
       if (xf) return xf.slice(0, 64);
     }
@@ -164,8 +180,9 @@ function createApp({ db, cfg = baseConfig } = {}) {
     const password = String(body.password ?? '').slice(0, 256);
     if (!username || !password) throw httpError(400, 'Enter your username and password.');
 
+    await maintenance();
     const key = `${ip}|${username.toLowerCase()}`;
-    const a = loginFailures.check(key), b = ipFailures.check(ip);
+    const a = await loginFailures.check(key), b = await ipFailures.check(ip);
     if (!a.ok || !b.ok) {
       const retry = Math.max(a.retryAfter || 0, b.retryAfter || 0);
       return json(res, 429, { error: 'Too many failed attempts. Try again later.' }, { 'Retry-After': String(retry) });
@@ -174,7 +191,7 @@ function createApp({ db, cfg = baseConfig } = {}) {
     const user = await one(Q.userByName, [username]);
     const valid = await sec.verifyPassword(password, user ? user.password_hash : await sec.dummyHash());
     if (!user || !valid) {
-      loginFailures.fail(key); ipFailures.fail(ip);
+      await loginFailures.fail(key); await ipFailures.fail(ip);
       await audit(db, null, 'auth.login_failed', username.slice(0, 32), ip);
       return json(res, 401, { error: 'Invalid username or password.' });
     }
@@ -182,7 +199,7 @@ function createApp({ db, cfg = baseConfig } = {}) {
       await audit(db, user.username, 'auth.login_blocked', user.username, ip);
       return json(res, 403, { error: 'This account is blocked. Please contact the administrator.' });
     }
-    loginFailures.clear(key);
+    await loginFailures.clear(key);
     await createSession(res, user, ip);
     await run(Q.touchLogin, [user.id]);
     await audit(db, user.username, 'auth.login', user.username, ip);
@@ -330,18 +347,18 @@ function createApp({ db, cfg = baseConfig } = {}) {
     return denyPage(res, 404, 'Page not found');
   }
 
-  const server = http.createServer((req, res) => {
-    route(req, res).catch((e) => {
-      if (res.headersSent) return res.end();
-      if (e && e.status) return json(res, e.status, { error: e.message, ...(e.extra || {}) });
-      console.error(e);
-      return json(res, 500, { error: 'Server error.' });
-    });
+  /** Handles one request. Used by the local HTTP server and by the Netlify Function adapter. */
+  const handle = (req, res) => route(req, res).catch((e) => {
+    if (res.headersSent) return res.end();
+    if (e && e.status) return json(res, e.status, { error: e.message, ...(e.extra || {}) });
+    console.error(e);
+    return json(res, 500, { error: 'Server error.' });
   });
+
+  const server = http.createServer(handle);
   server.requestTimeout = 30000;
   server.headersTimeout = 15000;
-  server.on('close', () => clearInterval(sweeper));
-  return { server, db };
+  return { server, db, handle };
 }
 
 module.exports = { createApp };

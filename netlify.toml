@@ -1,0 +1,26 @@
+# NumNova Secure on Netlify: static publish folder is empty; the whole app is ONE serverless function.
+[build]
+  publish = "dist"
+  functions = "netlify/functions"
+  # Dependencies (pg) are installed automatically from package.json.
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+  # pg is shipped as a normal node module (it has optional native bits esbuild should not inline).
+  external_node_modules = ["pg"]
+  # The function reads these files at run time (pages, scripts, SQL migrations).
+  included_files = ["private/**", "public/**", "migrations/**"]
+
+# Every path (pages, /static/*, /api/*, /healthz) goes through the function, so the authentication
+# checks that protect /app and /admin always run. `force` makes the rule win over any static file.
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/server/:splat"
+  status = 200
+  force = true
+
+# NOTE: Secrets (DATABASE_URL ...) are NOT stored in this file. Set them in
+# Netlify UI > Site configuration > Environment variables (scope: Functions).
