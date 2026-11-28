@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>NumNova | Admin Console</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700;800&family=Cinzel:wght@700;900&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 class="brand">NumNova<span class="badge">PREMIUM</span></h1>
+      <p class="sub"><span class="chip"><i class="dot"></i>Admin console</span></p>
+    </div>
+    <nav class="nav">
+      <span class="chip" id="me">Super Admin</span>
+      <a class="btn alt sm" href="/app">Open generator</a>
+      <button class="btn alt sm" id="logout" type="button">Log out</button>
+    </nav>
+  </header>
+
+  <section class="stats" aria-label="Overview">
+    <article class="card stat">
+      <span class="k">Total users</span><b id="s-total">-</b>
+      <small id="s-cap">of 10 slots used</small>
+      <div class="bar" aria-hidden="true"><i id="s-bar"></i></div>
+    </article>
+    <article class="card stat"><span class="k">Active users</span><b id="s-active" class="ok">-</b><small>Can sign in</small></article>
+    <article class="card stat"><span class="k">Blocked users</span><b id="s-blocked" class="bad">-</b><small>Sign-in disabled</small></article>
+    <article class="card stat"><span class="k">Remaining slots</span><b id="s-remaining" class="gold">-</b><small id="s-rem-note">Available to create</small></article>
+  </section>
+
+  <section class="card pad">
+    <div class="bar-row">
+      <div>
+        <h2>User management</h2>
+        <p class="hint">Only you can create, edit, block, unblock and delete users.</p>
+      </div>
+      <div class="tools">
+        <input id="search" type="search" placeholder="Search username" aria-label="Search username" autocomplete="off">
+        <button class="btn" id="add" type="button">Add user</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Username</th><th>Status</th><th>Created</th><th>Last sign-in</th><th class="r">Actions</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="empty" class="empty" hidden>No users yet. Click "Add user" to create the first one.</div>
+    </div>
+  </section>
+
+  <section class="card pad activity">
+    <h2>Recent activity</h2>
+    <ul id="audit" class="audit"></ul>
+  </section>
+</div>
+
+<dialog id="dlg-user">
+  <form id="user-form" class="dlg" novalidate>
+    <h2 id="dlg-title">Add user</h2>
+    <label for="f-username">Username
+      <input id="f-username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32">
+    </label>
+    <label for="f-password"><span id="pw-label">Password</span>
+      <div class="pw">
+        <input id="f-password" type="password" autocomplete="new-password" spellcheck="false" maxlength="128">
+        <button type="button" class="icon" id="f-show">Show</button>
+        <button type="button" class="icon" id="f-gen">Generate</button>
+        <button type="button" class="icon" id="f-copy">Copy</button>
+      </div>
+      <small class="hint" id="pw-hint">At least 10 characters with a letter and a number.</small>
+    </label>
+    <label class="check" for="f-active"><input id="f-active" type="checkbox" checked> Account is active</label>
+    <div id="f-err" class="msg" role="alert" hidden></div>
+    <div class="actions">
+      <button type="button" class="btn alt" id="f-cancel">Cancel</button>
+      <button type="submit" class="btn" id="f-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-confirm">
+  <div class="dlg">
+    <h2 id="c-title">Are you sure?</h2>
+    <p id="c-text" class="hint"></p>
+    <div class="actions">
+      <button type="button" class="btn alt" id="c-no">Cancel</button>
+      <button type="button" class="btn danger" id="c-yes">Confirm</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toasts" aria-live="polite"></div>
+<script src="/admin/admin.js" defer></script>
+</body>
+</html>

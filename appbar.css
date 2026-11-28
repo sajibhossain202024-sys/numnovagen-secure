@@ -1,0 +1,5 @@
+#nn-bar{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:60;display:flex;gap:6px;align-items:center;padding:5px 6px 5px 12px;border-radius:999px;background:rgba(10,12,18,.82);border:1px solid rgba(255,216,58,.35);backdrop-filter:blur(6px);font:600 .78rem Oswald,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#eef1f8;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#nn-bar .nn-who{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffe27a}
+#nn-bar a,#nn-bar button{font:inherit;letter-spacing:inherit;text-transform:inherit;color:#eef1f8;background:rgba(255,255,255,.07);border:1px solid rgba(255,216,58,.3);border-radius:999px;padding:5px 11px;cursor:pointer;text-decoration:none}
+#nn-bar a:hover,#nn-bar button:hover{border-color:#ffd83a;color:#fff}
+@media (max-width:520px){#nn-bar{right:6px;left:6px;justify-content:flex-end}}
